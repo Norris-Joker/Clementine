@@ -601,6 +601,7 @@ textarea { resize: vertical; }
 @media (max-width: 1100px) { .section-rail { display: none; } }
 @media (max-width: 680px) {
   .hero-image { object-position: var(--hero-mobile-position, center 62%); }
+  .hero-shade { height: calc(clamp(255px, 68vw, 440px) + 14px); }
   .hero-carousel { left: 18px; top: calc(clamp(255px, 68vw, 440px) - 47px); bottom: auto; }
   .hero-step { width: 32px; height: 32px; }
 }
@@ -805,12 +806,8 @@ body:has(dialog[open]) { overflow: hidden; }
 .angle-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .angle-stage-count, .angle-drag-hint { position: absolute; z-index: 3; bottom: 12px; padding: 5px 8px; background: #080a0dbb; color: #eee; font: 700 10px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
 .angle-stage-count { left: 12px; } .angle-drag-hint { right: 12px; }
-.angle-controls { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.angle-controls { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; }
 .angle-controls button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid #ffffff40; background: transparent; }
-.angle-controls .angle-auto { display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; padding: 0 9px; color: var(--white); font: 700 11px/1 var(--sans); }
-.angle-auto[aria-pressed="true"] { border-color: var(--red); color: var(--red); }
-.angle-auto b { font-weight: 700; }
-.angle-range { flex: 1; min-width: 0; accent-color: var(--red); }
 .angle-list { display: grid; grid-template-rows: repeat(4, 1fr); gap: 9px; }
 .angle-choice { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px; text-align: left; border: 1px solid #30333b; background: #15181e; color: var(--white); }
 .angle-choice[aria-pressed="true"] { border-color: var(--red); background: #211a20; }
@@ -1147,9 +1144,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       </div>
       <div class="angle-controls">
         <button class="angle-prev" type="button" aria-label="Vue précédente"><svg class="icon"><use href="#i-left"/></svg></button>
-        <input class="angle-range" type="range" min="0" max="4000" step="1" value="0" aria-label="Parcourir les vues">
         <button class="angle-next" type="button" aria-label="Vue suivante"><svg class="icon"><use href="#i-right"/></svg></button>
-        <button class="angle-auto" type="button" aria-pressed="true" aria-label="Mettre la lecture automatique en pause"><span aria-hidden="true">Ⅱ</span><b>Pause</b></button>
       </div>
     </div>
     <div class="angle-list" aria-label="Vues disponibles">
@@ -2253,15 +2248,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   const data = JSON.parse(document.getElementById("initial-data").textContent);
   const photos = [0, 1, 3, 2].map(i => data.photos[i]);
   const stage = root.querySelector(".angle-stage"), layers = [...root.querySelectorAll(".angle-layer")];
-  const range = root.querySelector(".angle-range"), previous = root.querySelector(".angle-prev");
-  const next = root.querySelector(".angle-next"), auto = root.querySelector(".angle-auto");
+  const previous = root.querySelector(".angle-prev");
+  const next = root.querySelector(".angle-next");
   const choices = [...root.querySelectorAll(".angle-choice")];
   const counter = root.querySelector(".angle-stage-count"), caption = root.querySelector(".angle-caption");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const n = photos.length, mod = x => ((x % n) + n) % n, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const ready = Array(n).fill(false), loading = Array(n).fill(null);
   let position = 0, target = 0, velocity = 0, mode = "idle", frame = 0, lastTime = 0;
-  let playing = false, inView = !("IntersectionObserver" in window), drag = null, seeking = false, seekBase = 0;
+  let playing = false, inView = !("IntersectionObserver" in window), drag = null;
   let baseShown = -1, blendShown = -1, selected = -1, resumeTimer = 0;
 
   function setSource(img, photo) {
@@ -2307,11 +2302,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const number = String(nearest + 1).padStart(2, "0");
       counter.textContent = number + " / 04";
       caption.textContent = "Vue " + number + " · " + choices[nearest].querySelector("strong").textContent;
-      range.setAttribute("aria-valuetext", choices[nearest].querySelector("strong").textContent);
       choices.forEach((button, i) => button.setAttribute("aria-pressed", String(i === nearest)));
       layers.forEach((layer, i) => layer.setAttribute("aria-hidden", String(i !== nearest)));
     }
-    if (!seeking) range.value = String(Math.round(p * 1000));
   }
   function schedule() {
     if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
@@ -2329,7 +2322,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         velocity *= Math.exp(-dt / 180);
         if (Math.abs(velocity) < .00012) { target = Math.round(target); mode = "settle"; }
       }
-      const tau = mode === "settle" ? 105 : mode === "seek" ? 38 : 45;
+      const tau = mode === "settle" ? 105 : 45;
       position = reduced.matches ? target : position + (target - position) * (1 - Math.exp(-dt / tau));
       if (Math.abs(target - position) < .0005) {
         position = target;
@@ -2345,17 +2338,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     resumeTimer = 0;
     playing = value;
     caption.setAttribute("aria-live", value ? "off" : "polite");
-    auto.setAttribute("aria-pressed", String(value));
-    auto.setAttribute("aria-label", value ? "Mettre la lecture automatique en pause" : "Lecture automatique des vues");
-    auto.querySelector("span").textContent = value ? "Ⅱ" : "▶";
-    auto.querySelector("b").textContent = value ? "Pause" : "Auto";
     if (!value && mode === "auto") { mode = "idle"; target = position; }
   }
   function resumeSoon() {
     clearTimeout(resumeTimer);
     resumeTimer = window.setTimeout(() => {
       resumeTimer = 0;
-      if (reduced.matches) return;
       setPlaying(true);
       mode = "auto"; target = position; lastTime = 0; schedule();
     }, 2200);
@@ -2378,11 +2366,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   });
   previous.addEventListener("click", () => { loadAll(); step(-1); resumeSoon(); });
   next.addEventListener("click", () => { loadAll(); step(1); resumeSoon(); });
-  auto.addEventListener("click", () => {
-    loadAll();
-    if (playing) { setPlaying(false); settle(Math.round(position)); return; }
-    setPlaying(true); mode = "auto"; target = position; lastTime = 0; schedule();
-  });
   function keys(event) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault(); loadAll();
@@ -2392,22 +2375,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     resumeSoon();
   }
   stage.addEventListener("keydown", keys);
-  range.addEventListener("keydown", keys);
-  range.addEventListener("pointerdown", () => {
-    loadAll(); setPlaying(false); seeking = true; seekBase = Math.floor(position / n) * n;
-    mode = "seek"; target = position;
-  });
-  range.addEventListener("input", () => {
-    if (!seeking) { seeking = true; seekBase = Math.floor(position / n) * n; }
-    target = seekBase + Number(range.value) / 1000; mode = "seek"; schedule();
-  });
-  function finishSeek() {
-    if (!seeking) return;
-    seeking = false; settle(Math.round(target));
-    resumeSoon();
-  }
-  range.addEventListener("change", finishSeek);
-  window.addEventListener("pointerup", () => { if (seeking) setTimeout(finishSeek, 0); });
   stage.addEventListener("pointerdown", event => {
     if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     loadAll(); setPlaying(false);
@@ -2450,17 +2417,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   } else loadAll();
   load(0); render();
   function motionPreference() {
-    auto.hidden = reduced.matches;
-    if (reduced.matches) { setPlaying(false); settle(Math.round(position)); }
-    else {
-      setPlaying(true); mode = "auto"; target = position; lastTime = 0; schedule();
-    }
+    setPlaying(true); mode = "auto"; target = position; lastTime = 0; schedule();
   }
-  reduced.addEventListener?.("change", motionPreference);
   document.addEventListener("visibilitychange", () => {
     lastTime = 0;
     if (document.hidden && frame) { cancelAnimationFrame(frame); frame = 0; }
-    else if (!document.hidden && (playing || mode === "settle" || mode === "inertia" || mode === "seek")) schedule();
+    else if (!document.hidden && (playing || mode === "settle" || mode === "inertia")) schedule();
   });
   motionPreference();
 })();
